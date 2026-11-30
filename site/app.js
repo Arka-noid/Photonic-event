@@ -1,5 +1,5 @@
 /* Photonic-event — interfaccia statica su data/events.json.
-   Nessuna dipendenza esterna, nessun build step. */
+   FullCalendar e Leaflet sono caricati come script globali, senza build step. */
 (() => {
   "use strict";
 
@@ -27,7 +27,8 @@
   const DEADLINE_HORIZON = 60;
 
   const state = {
-    events: [], health: null, generatedAt: null,
+    events: [], health: null, generatedAt: null, view: "list",
+    calendarMonth: null,
     query: "", topic: null, kind: null, region: null, onlyNew: false, includePast: false,
   };
 
@@ -40,6 +41,10 @@
     const [y, m, d] = iso.split("-").map(Number);
     if (!y || !m || !d) return null;
     return new Date(y, m - 1, d, 12);
+  }
+  function isoDay(date) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map((part) => String(part).padStart(2, "0")).join("-");
   }
   function startOfDay(date) { return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12); }
   function daysBetween(from, to) { return Math.round((to - from) / 86400000); }
@@ -73,7 +78,10 @@
     return upcoming[0] || null;
   }
   function isPast(event) {
-    const last = parseDate(event.end) || parseDate(event.start);
+    let last = parseDate(event.end) || parseDate(event.start);
+    if (last && event.date_precision === "month") {
+      last = new Date(last.getFullYear(), last.getMonth() + 1, 0, 12);
+    }
     return Boolean(last && last < today);
   }
   function isNew(event) {
@@ -191,6 +199,170 @@
     }
   }
 
+  function appendEventGroup(parent, title, events, collapsible = false) {
+    if (!events.length) return;
+    const group = el(collapsible ? "details" : "section", "event-group");
+    group.append(el(collapsible ? "summary" : "h2", "month", `${title} · ${events.length}`));
+    group.append(...events.map(renderCard));
+    parent.append(group);
+  }
+
+  function showEvent(event) {
+    document.getElementById("event-detail").replaceChildren(renderCard(event));
+    document.getElementById("event-dialog").showModal();
+  }
+
+  function createCalendar(container, list) {
+    const grid = el("div", "event-calendar");
+    const notes = el("div");
+    container.append(grid, notes);
+    let current = list;
+    let month;
+
+    function renderNotes() {
+      notes.replaceChildren();
+      const approximate = current.filter((event) => {
+        const date = parseDate(event.start);
+        return event.date_precision === "month" && date && month &&
+          date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth();
+      });
+      appendEventGroup(notes, "Giorno da definire", approximate);
+      appendEventGroup(notes, "Date da definire", current.filter((event) => !parseDate(event.start)), true);
+      if (!current.length) notes.append(el("p", "empty", "Nessun evento corrisponde ai filtri."));
+    }
+
+    const calendar = new window.FullCalendar.Calendar(grid, {
+      initialView: "dayGridMonth",
+      ...(state.calendarMonth ? { initialDate: state.calendarMonth } : {}),
+      locale: "it",
+      firstDay: 1,
+      buttonText: { today: "Oggi" },
+      headerToolbar: { start: "title", center: "", end: "today prev,next" },
+      dayMaxEvents: 2,
+      height: "auto",
+      events: (_info, success) => success(current.flatMap((event) => {
+        const start = parseDate(event.start);
+        if (!start || event.date_precision === "month") return [];
+        const end = parseDate(event.end);
+        // Le fonti includono l'ultimo giorno; FullCalendar lo esclude.
+        const exclusiveEnd = end && end >= start ? new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1, 12) : null;
+        return [{
+          title: event.title, allDay: true, start: event.start,
+          end: exclusiveEnd ? isoDay(exclusiveEnd) : undefined,
+          interactive: true, extendedProps: { event },
+        }];
+      })),
+      eventClick: ({ event }) => showEvent(event.extendedProps.event),
+      datesSet: ({ view }) => {
+        state.calendarMonth = month = view.currentStart;
+        renderNotes();
+      },
+    });
+    calendar.render();
+    return {
+      update(next) { current = next; calendar.refetchEvents(); renderNotes(); },
+      destroy() { calendar.destroy(); },
+    };
+  }
+
+  function createMap(container) {
+    const L = window.L;
+    const canvas = el("div", "event-map");
+    canvas.setAttribute("aria-label", "Mappa delle località degli eventi");
+    const select = el("select");
+    const label = el("label", "place-picker", "Località ");
+    label.append(select);
+    const cards = el("div");
+    const unmapped = el("div");
+    container.append(el("p", "muted", "I segnaposto indicano località approssimative, non gli indirizzi delle sedi."),
+      canvas, label, cards, unmapped);
+    const map = L.map(canvas, { scrollWheelZoom: false, zoomControl: false, maxZoom: 19 });
+    L.control.zoom({ zoomInTitle: "Ingrandisci", zoomOutTitle: "Riduci" }).addTo(map);
+    const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+    const markers = L.layerGroup().addTo(map);
+    const status = el("p", "muted", "La cartografia non è disponibile. Gli eventi restano consultabili per località.");
+    status.hidden = true;
+    status.setAttribute("role", "status");
+    canvas.after(status);
+    tiles.on("tileerror", () => { status.hidden = false; });
+    tiles.on("loading", () => { status.hidden = true; });
+    let groups = new Map();
+    let previousPlaces;
+
+    function selectPlace(place) {
+      select.value = place;
+      cards.replaceChildren();
+      if (groups.has(place)) appendEventGroup(cards, place, groups.get(place));
+    }
+    select.addEventListener("change", () => {
+      selectPlace(select.value);
+      if (select.value) map.panTo(EVENT_PLACES[select.value]);
+    });
+
+    return {
+      update(list) {
+        const missing = [];
+        const selection = select.value;
+        groups = new Map();
+        for (const event of list) {
+          const location = (event.location || "").trim();
+          const place = Object.hasOwn(EVENT_PLACE_ALIASES, location) ? EVENT_PLACE_ALIASES[location] : location;
+          if (event.region === "online" || !Object.hasOwn(EVENT_PLACES, place)) { missing.push(event); continue; }
+          if (!groups.has(place)) groups.set(place, []);
+          groups.get(place).push(event);
+        }
+        const places = [...groups.keys()].sort((a, b) => a.localeCompare(b, "it"));
+        markers.clearLayers();
+        select.replaceChildren(new Option("Scegli una località", ""));
+        for (const place of places) {
+          const count = groups.get(place).length;
+          const text = `${place} · ${count}`;
+          select.add(new Option(text, place));
+          const icon = L.divIcon({ className: "event-marker", html: String(count), iconSize: [32, 32] });
+          L.marker(EVENT_PLACES[place], { icon, title: text }).addTo(markers)
+            .on("click", () => selectPlace(place));
+        }
+        select.disabled = !places.length;
+        selectPlace(groups.has(selection) ? selection : "");
+        unmapped.replaceChildren();
+        if (missing.length) appendEventGroup(unmapped, "Online o senza località sulla mappa", missing, places.length > 0);
+        if (!list.length) unmapped.append(el("p", "empty", "Nessun evento corrisponde ai filtri."));
+        const key = JSON.stringify(places);
+        if (key !== previousPlaces) {
+          if (places.length) map.fitBounds(places.map((place) => EVENT_PLACES[place]), { padding: [28, 28], maxZoom: 9 });
+          else map.setView([25, 10], 1);
+          previousPlaces = key;
+        }
+      },
+      destroy() { map.remove(); },
+    };
+  }
+
+  let activeView;
+  let viewController;
+  function renderView(list) {
+    const container = document.getElementById("results");
+    if (activeView !== state.view) {
+      viewController?.destroy();
+      viewController = null;
+      container.replaceChildren();
+      activeView = state.view;
+    }
+    if (state.view === "list") { renderResults(list); return; }
+    if (state.view === "calendar" && window.FullCalendar) {
+      if (viewController) viewController.update(list);
+      else viewController = createCalendar(container, list);
+    } else if (state.view === "map" && window.L) {
+      if (!viewController) viewController = createMap(container);
+      viewController.update(list);
+    } else {
+      renderResults(list);
+      container.prepend(el("p", "muted", "Vista non disponibile. Gli eventi sono mostrati nell’elenco."));
+    }
+  }
+
   function renderDeadlines(list) {
     const section = document.getElementById("deadlines");
     const ul = document.getElementById("deadline-list");
@@ -294,7 +466,7 @@
   function update() {
     const list = sortEvents(state.events.filter(matches));
     renderChips();
-    renderResults(list);
+    renderView(list);
     renderDeadlines(state.events.filter((e) => !isPast(e)));
     document.getElementById("summary").textContent =
       `${list.length} eventi su ${state.events.length}` +
@@ -337,8 +509,18 @@
     update();
   });
   initTheme();
+  const viewPicker = document.getElementById("view-picker");
+  const viewButtons = viewPicker.querySelectorAll("[data-view]");
+  for (const button of viewButtons) {
+    button.addEventListener("click", () => {
+      if (state.view === button.dataset.view) return;
+      state.view = button.dataset.view;
+      for (const option of viewButtons) option.setAttribute("aria-pressed", String(option === button));
+      update();
+    });
+  }
 
-  load().then(() => { update(); renderHealth(); }).catch((error) => {
+  load().then(() => { update(); renderHealth(); viewPicker.hidden = false; }).catch((error) => {
     document.getElementById("results").append(
       el("p", "empty", "Impossibile caricare i dati degli eventi. " +
         "Se stai aprendo il file in locale, usa `python scripts/preview.py`."));

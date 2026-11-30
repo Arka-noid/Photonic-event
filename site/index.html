@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0b1020">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💡</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -46,7 +47,16 @@
     <ul id="deadline-list"></ul>
   </section>
 
-  <section id="results" aria-live="polite"></section>
+  <div id="view-picker" class="chips view-picker" role="group" aria-label="Vista eventi" hidden>
+    <button type="button" class="chip" data-view="list" aria-pressed="true">Elenco</button>
+    <button type="button" class="chip" data-view="calendar" aria-pressed="false">Calendario</button>
+    <button type="button" class="chip" data-view="map" aria-pressed="false">Mappa</button>
+  </div>
+  <section id="results" aria-label="Risultati"></section>
+  <dialog id="event-dialog" aria-label="Dettagli evento">
+    <form method="dialog"><button class="chip" type="submit" autofocus>Chiudi</button></form>
+    <div id="event-detail"></div>
+  </dialog>
 
   <section id="health" class="panel health" hidden>
     <h2>🩺 Stato delle fonti</h2>
@@ -64,6 +74,10 @@
   </p>
 </footer>
 
-<script src="./app.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.22/index.global.min.js" integrity="sha384-a9qx08ufzJ+0qbHzdqA+GYiSayQQB5BK2YGS/HQT9cxhQm+GhiXFj1ByVXa93ZRR" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.22/locales/it.global.min.js" integrity="sha384-HoZuT8suJZe0UO0JHDJ9FhUmCFSpSmKVWrTA1WGUhMiGq3GxD6AQEdxEwCaV2rUV" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script defer src="./places.js"></script>
+<script defer src="./app.js"></script>
 </body>
 </html>

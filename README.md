@@ -24,6 +24,22 @@ Ogni fonte è dichiarata in [`collector/registry.yaml`](collector/registry.yaml)
 raccolta, finiscono in `data/health.json` e vengono mostrati in fondo al sito e in coda
 al digest. Se una fonte smette di funzionare, il sistema lo dice invece di tacere.
 
+### Viste del sito
+
+**Elenco**, **Calendario** ([FullCalendar](https://fullcalendar.io/)) e **Mappa**
+([Leaflet](https://leafletjs.com/)) condividono la ricerca e i filtri. Il calendario
+mostra gli eventi su tutti i giorni in cui si svolgono; quelli noti solo al mese
+compaiono sotto il calendario senza assegnarli a un giorno preciso.
+
+La mappa raggruppa gli eventi per località. I segnaposto sono approssimativi, non
+indirizzi delle sedi. Le coordinate sono curate in [`site/places.js`](site/places.js):
+aggiungi una località con il nome usato nei dati o aggiungi un alias se è già presente.
+Gli eventi online o senza coordinate rimangono consultabili sotto la mappa. Le
+tessere [OpenStreetMap](https://www.openstreetmap.org/copyright) richiedono una
+connessione per il primo caricamento; la selezione per località funziona anche
+senza tessere. Le librerie sono caricate da jsDelivr con versioni fisse e controlli
+di integrità; non serve un build step.
+
 ### Onestà dei dati
 
 Due campi esistono apposta per non far sembrare certo ciò che non lo è:

@@ -101,6 +101,61 @@ h1 { margin: 0; font-size: 1.35rem; letter-spacing: -.01em; }
 
 .summary { margin: 16px 0 10px; color: var(--muted); font-size: .875rem; }
 
+/* viste eventi */
+.view-picker { margin: 0 0 16px; }
+.view-picker[hidden] { display: none; }
+.event-group summary { cursor: pointer; }
+.event-calendar {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--surface);
+  --fc-neutral-bg-color: var(--surface-2);
+  --fc-today-bg-color: var(--accent-soft);
+  --fc-button-bg-color: var(--surface-2);
+  --fc-button-border-color: var(--border);
+  --fc-button-text-color: var(--text);
+  --fc-button-hover-bg-color: var(--accent-soft);
+  --fc-button-hover-border-color: var(--accent);
+  --fc-button-active-bg-color: var(--accent-soft);
+  --fc-button-active-border-color: var(--accent);
+  --fc-event-bg-color: #2f5bd7;
+  --fc-event-border-color: #2f5bd7;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.event-calendar .fc-toolbar { flex-wrap: wrap; gap: 8px; }
+.event-calendar .fc-toolbar-title { font-size: clamp(1rem, 4vw, 1.4rem); }
+.event-calendar .fc-event { cursor: pointer; }
+.event-calendar .fc-daygrid-day-frame { min-height: 48px; }
+.event-map {
+  height: clamp(260px, 48vh, 460px);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  isolation: isolate;
+}
+.event-marker {
+  display: grid; place-items: center; border-radius: 50%;
+  background: #2f5bd7; color: white; border: 2px solid white;
+  font: 600 13px system-ui, sans-serif;
+}
+.place-picker { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.place-picker select {
+  min-width: 0; max-width: 100%; padding: 6px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 6px; font: inherit;
+}
+#event-dialog {
+  width: min(540px, calc(100% - 32px));
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius);
+}
+#event-dialog::backdrop { background: rgba(0, 0, 0, .55); }
+#event-dialog form { text-align: right; margin-bottom: 12px; }
+#event-dialog .card { margin-bottom: 0; }
+
 /* pannelli */
 .panel {
   background: var(--surface); border: 1px solid var(--border);

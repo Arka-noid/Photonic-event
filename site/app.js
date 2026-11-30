@@ -274,9 +274,13 @@
     label.append(select);
     const cards = el("div");
     const unmapped = el("div");
+    const gestures = el("p", "muted", "Trascina per spostarti. Usa la rotellina, lo scorrimento a due dita, il gesto di pizzicare o il doppio clic per lo zoom. Con Maiusc + trascina puoi ingrandire un’area.");
+    gestures.id = "map-gestures";
+    canvas.setAttribute("aria-describedby", gestures.id);
     container.append(el("p", "muted", "I segnaposto indicano località approssimative, non gli indirizzi delle sedi."),
-      canvas, label, cards, unmapped);
-    const map = L.map(canvas, { scrollWheelZoom: false, zoomControl: false, maxZoom: 19 });
+      canvas, gestures, label, cards, unmapped);
+    // Leaflet gestisce anche il pinch dei trackpad che il browser espone come wheel.
+    const map = L.map(canvas, { scrollWheelZoom: true, zoomControl: false, maxZoom: 19 });
     L.control.zoom({ zoomInTitle: "Ingrandisci", zoomOutTitle: "Riduci" }).addTo(map);
     const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
